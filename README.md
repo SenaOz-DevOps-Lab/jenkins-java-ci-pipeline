@@ -8,7 +8,7 @@ SenaOz DevOps Lab Java ekibi için CI platformu. Geliştiriciler kod push ettiğ
 
 ```
 git push ──► Jenkins ──► mvn test ──► SonarQube ──► Quality Gate
-                                                     ├─ ❌ kalmadı → pipeline durur
+                                                     ├─ ❌ kaldı  → pipeline durur
                                                      └─ ✅ geçti  → .jar Nexus'a yüklenir
 ```
 
@@ -22,7 +22,75 @@ git push ──► Jenkins ──► mvn test ──► SonarQube ──► Qual
 
 ## Kurulum
 
-_(OPS-2'de doldurulacak)_
+Jenkins, SonarQube ve Nexus'u bilgisayara tek tek kurmuyoruz. Hepsi Docker içinde, hazır image'lardan çalışıyor. Kurulumun tarifi `docker-compose.yml` dosyasında.
+
+### Ön koşullar
+
+- **Docker Desktop** kurulu ve açık olmalı (sol altta "Engine running" yeşil yanmalı)
+- **~8,5 GB boş RAM** — servislerin bellek sınırları toplamı bu kadar (Jenkins 2 GB, SonarQube 3 GB, PostgreSQL 512 MB, Nexus 3 GB)
+- **~20 GB boş disk** — image'lar ve volume'lar için
+
+### İlk kurulum
+
+Şifreler repoda durmuyor, `.env` dosyasında duruyor. Bu dosya git'e girmiyor, o yüzden herkes kendi bilgisayarında oluşturuyor:
+
+```powershell
+copy .env.example .env
+notepad .env
+```
+
+`.env` içindeki `degistir-beni` yazan yere kendi güçlü şifreni yaz ve kaydet. `.env` yoksa compose çalışmaz, hata verip durur — bu bilerek böyle, şifresiz kurulum olmasın diye.
+
+Dosyada hata var mı diye kontrol etmek için (bir şey yazmazsa sorun yok demek):
+
+```powershell
+docker compose config --quiet
+```
+
+### Servisleri başlatma
+
+Servisleri **hepsini birden değil, tek tek** başlatıyoruz. Hepsi aynı anda açılırsa bilgisayarın RAM'i yetmeyebilir. O gün hangisiyle çalışıyorsan onu aç:
+
+```powershell
+docker compose up -d jenkins     # Jenkins
+docker compose up -d sonarqube   # SonarQube (veritabanını kendisi önce başlatır)
+docker compose up -d nexus       # Nexus
+```
+
+İlk seferde image'lar indirildiği için birkaç dakika sürebilir.
+
+Çalışıyor mu bakmak için:
+
+```powershell
+docker compose ps
+```
+
+İşin bitince RAM'i boşaltmak için durdur (veriler silinmez):
+
+```powershell
+docker compose stop jenkins
+```
+
+**Jenkins'in ilk admin şifresi:** Jenkins ilk kez açılınca bir şifre üretir. Şu komutla görebilirsin:
+
+```powershell
+docker logs jenkins
+```
+
+Yıldızlarla çevrili kısımda yazıyor. Sonra http://localhost:8080 adresine gidip bu şifreyle giriş yap.
+
+> 🔒 Log paylaşırken içinde şifre olup olmadığına bak, varsa sil.
+
+### ⚠️ Dikkat: `down` ve `down -v` aynı şey değil
+
+| Komut | Ne yapar? |
+|---|---|
+| `docker compose down` | Container'ları siler, **volume'lar kalır**. Tekrar `up` yapınca tüm ayarlar yerinde. |
+| `docker compose down -v` | Container'ları **ve volume'ları** siler. Jenkins ayarları, SonarQube analizleri, Nexus'taki dosyalar — **hepsi gider, geri gelmez.** |
+
+Bu yüzden biz sadece `down` (ya da `stop`) kullanıyoruz. `-v` alışkanlık yapılmaz.
+
+**Sürüm yükseltirken:** `down` bile gerekmez. `docker-compose.yml` içinde image sürümünü değiştir, sonra `docker compose up -d <servis>` yaz. Compose sadece o container'ı yeniler, volume aynı kalır.
 
 ## Katkı kuralları
 

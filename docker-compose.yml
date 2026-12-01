@@ -1,0 +1,125 @@
+# =========================================================
+# SenaOz DevOps Lab CI Platformu — OPS-2
+# Jenkins + SonarQube (+PostgreSQL) + Nexus
+#
+# Çalıştırmadan önce: .env.example dosyasını .env olarak kopyala
+# ve içindeki şifreyi değiştir. (.env git'e girmez)
+#
+# RAM için servisleri tek tek başlat:
+#   docker compose up -d jenkins
+#   docker compose up -d sonarqube      (sonar-db'yi kendisi başlatır)
+#   docker compose up -d nexus
+# =========================================================
+
+# Proje adı: volume ve network isimleri "ci-platform_" ile başlar.
+# Vermezsek klasör adından üretilir ("15proje_jenkins_...") — çirkin ve tahmin edilemez.
+name: ci-platform
+
+services:
+
+  # -------------------------------------------------------
+  # JENKINS — pipeline'ları yöneten "controller"
+  # -------------------------------------------------------
+  jenkins:
+    # Sabit sürüm: herkes ve her zaman AYNI Jenkins'i kurar (reproducible).
+    # jdk21: Jenkins'in KENDİ çalıştığı Java. Uygulamanın build Java'sı (17)
+    # ayrı bir konu — OPS-3'te Tools'tan, OPS-4'te agent'tan gelecek.
+    image: jenkins/jenkins:2.580.3-lts-jdk21
+    container_name: jenkins
+    ports:
+      # 127.0.0.1: sadece BU bilgisayardan erişilir. Yazmazsak aynı Wi-Fi'deki
+      # herkes Jenkins'ine ulaşabilir — kurulum ekranı şifresizken bu tehlikeli.
+      - "127.0.0.1:8080:8080"     # web arayüzü
+      - "127.0.0.1:50000:50000"   # agent bağlantı portu (OPS-4)
+    volumes:
+      # Jenkins'in tüm hafızası: ayarlar, plugin'ler, kullanıcılar, job geçmişi.
+      - jenkins_home:/var/jenkins_home
+    environment:
+      # Jenkins'in Java'sına bellek sınırı: container sınırının ~yarısı.
+      # Geri kalanı plugin'ler, thread'ler ve işletim sistemi için.
+      JAVA_OPTS: "-Xmx1g"
+    mem_limit: 2g
+    networks: [ci-net]
+
+  # -------------------------------------------------------
+  # SONARQUBE VERİTABANI — PostgreSQL
+  # Gömülü H2 sadece deneme içindir; SonarQube kendisi uyarır.
+  # -------------------------------------------------------
+  sonar-db:
+    image: postgres:17.12-alpine
+    container_name: sonar-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_DB: sonar
+      # Şifre .env dosyasından gelir. ":?" = değişken yoksa compose
+      # hata verip DURUR — boş şifreyle sessizce kurulmaz.
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?SONAR_DB_PASSWORD .env dosyasinda tanimli degil}
+    volumes:
+      - sonar_db_data:/var/lib/postgresql/data
+    # Port YOK: veritabanına sadece sonarqube erişir (aynı network içinden).
+    # Dışarı açılmayan servis saldırıya da açık değildir.
+    healthcheck:
+      # "Veritabanı bağlantı kabul ediyor mu?" testi
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    networks: [ci-net]
+
+  # -------------------------------------------------------
+  # SONARQUBE — kod kalitesi denetçisi
+  # -------------------------------------------------------
+  sonarqube:
+    image: sonarqube:26.11.0.134175-community
+    container_name: sonarqube
+    depends_on:
+      sonar-db:
+        # Sadece "başladı" değil, "SAĞLIKLI" olmasını bekle.
+        # Yoksa SonarQube, DB henüz hazır değilken bağlanmaya çalışıp çöker.
+        condition: service_healthy
+    environment:
+      # "sonar-db" = yukarıdaki servisin adı. Aynı network'teki container'lar
+      # birbirini isimle bulur (Docker'ın iç DNS'i).
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:?SONAR_DB_PASSWORD .env dosyasinda tanimli degil}
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data             # analiz verisi / arama indeksi
+      - sonar_extensions:/opt/sonarqube/extensions # plugin'ler
+      - sonar_logs:/opt/sonarqube/logs             # çökünce sebebi burada
+    mem_limit: 3g
+    networks: [ci-net]
+
+  # -------------------------------------------------------
+  # NEXUS — artifact (.jar) deposu
+  # -------------------------------------------------------
+  nexus:
+    image: sonatype/nexus3:3.98.3
+    container_name: nexus
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - nexus_data:/nexus-data
+    environment:
+      # Nexus'un Java bellek ayarı. Vermezsek makine RAM'ine göre kendisi
+      # büyük değer seçer ve mem_limit'e çarpıp öldürülür (OOMKilled).
+      INSTALL4J_ADD_VM_PARAMS: "-Xms1g -Xmx1g -XX:MaxDirectMemorySize=1g"
+    mem_limit: 3g
+    networks: [ci-net]
+
+# Tüm servisler bu özel ağda; birbirlerini servis adıyla bulurlar.
+networks:
+  ci-net:
+
+# Kalıcı veriler. "docker compose down" bunları SİLMEZ.
+# "docker compose down -v" SİLER — asla alışkanlık yapma.
+volumes:
+  jenkins_home:
+  sonar_db_data:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
+  nexus_data:
