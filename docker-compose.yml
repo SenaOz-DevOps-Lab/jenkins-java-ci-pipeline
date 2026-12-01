@@ -7,6 +7,7 @@
 #
 # RAM için servisleri tek tek başlat:
 #   docker compose up -d jenkins
+#   docker compose up -d agent-1        (önce Jenkins'te node oluştur → OPS-4)
 #   docker compose up -d sonarqube      (sonar-db'yi kendisi başlatır)
 #   docker compose up -d nexus
 # =========================================================
@@ -38,6 +39,36 @@ services:
       # Jenkins'in Java'sına bellek sınırı: container sınırının ~yarısı.
       # Geri kalanı plugin'ler, thread'ler ve işletim sistemi için.
       JAVA_OPTS: "-Xmx1g"
+    mem_limit: 2g
+    networks: [ci-net]
+
+  # -------------------------------------------------------
+  # BUILD AGENT — Jenkins'in "işçisi" (OPS-4)
+  # Controller (jenkins) işi dağıtır, build'i BURASI çalıştırır.
+  # -------------------------------------------------------
+  agent-1:
+    # inbound-agent: agent controller'a KENDİSİ bağlanır (içeriden dışarıya).
+    # jdk21: petclinic Java 17+ istiyor; 21 ile 17 hedefli derleme yapılabilir.
+    # Maven KURMUYORUZ: petclinic kendi Maven'ını getiriyor (./mvnw, "wrapper").
+    image: jenkins/inbound-agent:3396.ve02b_5cde31b_2-5-jdk21
+    container_name: agent-1
+    depends_on: [jenkins]
+    environment:
+      # "jenkins" = controller servisinin adı (aynı network → isimle bulur)
+      JENKINS_URL: http://jenkins:8080
+      # Jenkins'te açtığımız node'un adıyla AYNI olmalı
+      JENKINS_AGENT_NAME: agent-1
+      # Agent'ın kimlik kartı: Jenkins'te node oluşturunca verilen gizli anahtar.
+      # Şifre gibidir → .env'de durur, repoya girmez.
+      JENKINS_SECRET: ${AGENT_SECRET:?AGENT_SECRET .env dosyasinda tanimli degil}
+      JENKINS_AGENT_WORKDIR: /home/jenkins/agent
+    volumes:
+      # Build'lerin çalıştığı klasör
+      - agent_1_work:/home/jenkins/agent
+      # Maven'ın indirdiği kütüphaneler: kalıcı olsun ki her build'de
+      # internetten yüzlerce MB yeniden inmesin (build hızı için)
+      - agent_1_m2:/home/jenkins/.m2
+    # Port YOK: agent kimseyi dinlemez, sadece controller'a bağlanır.
     mem_limit: 2g
     networks: [ci-net]
 
@@ -118,6 +149,8 @@ networks:
 # "docker compose down -v" SİLER — asla alışkanlık yapma.
 volumes:
   jenkins_home:
+  agent_1_work:
+  agent_1_m2:
   sonar_db_data:
   sonar_data:
   sonar_extensions:
