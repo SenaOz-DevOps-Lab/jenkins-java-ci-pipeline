@@ -1,0 +1,30 @@
+# =========================================================
+# Gizli bilgiler — ASLA commit'lenmez
+# .env gerçek şifreleri tutar; repoda sadece .env.example olur
+# =========================================================
+.env
+*.pem
+*.key
+*.p12
+*.jks
+
+# =========================================================
+# Yerel yedekler ve loglar (OPS-9'da backups/ kullanılacak)
+# =========================================================
+backups/
+*.log
+
+# =========================================================
+# Derleme çıktıları — kaynak koddan her zaman yeniden üretilir
+# =========================================================
+target/
+
+# =========================================================
+# Editör / işletim sistemi dosyaları — kişiye özel
+# =========================================================
+.vscode/
+.idea/
+*.iml
+Thumbs.db
+desktop.ini
+.DS_Store
