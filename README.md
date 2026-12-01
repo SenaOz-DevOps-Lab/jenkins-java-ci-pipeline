@@ -28,9 +28,9 @@ _(OPS-2'de doldurulacak)_
 
 - `main` branch'ine doğrudan push yapılmaz; her değişiklik bir **Pull Request** ile gelir.
 - Her iş bir ticket'a (GitHub Issue) bağlıdır.
-- Branch adı: `feature/OPS-<no>-<kisa-aciklama>` — örnek: `feature/OPS-2-compose-kurulumu`
-- Commit mesajı: `OPS-<no>: <ne yapıldı>` — örnek: `OPS-2: jenkins servisini ekle`
-- Şifre, token, anahtar **asla** repoya girmez (bkz. `.gitignore`).
+- Branch adı: `feature/OPS-<no>-<kisa-aciklama>`
+- Commit mesajı: `OPS-<no>: <ne yapıldı>` 
+- Şifre, token, anahtar **asla** repoya girmez 
 
 ## Backlog
 
