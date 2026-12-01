@@ -49,3 +49,4 @@ _(OPS-2'de doldurulacak)_
 ## Sorumlu
 
 DevOps ekibi — SenaOz-DevOps-Lab
+_(Senaryo: Bu proje, gerçek bir şirketin DevOps ekibi gibi çalışılarak geliştirilmektedir. Her iş bir ticket (OPS-n) ile açılır, kendi branch'inde yapılır, Pull Request ve code review ile `main`'e alınır. "SenaOz DevOps Lab" öğrenme amaçlı bir laboratuvar organizasyonudur.)_
