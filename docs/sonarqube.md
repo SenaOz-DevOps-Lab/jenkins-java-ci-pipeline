@@ -1,6 +1,6 @@
 # SonarQube Entegrasyonu ve Quality Gate (OPS-5)
 
-Bu belge, SonarQube'ü Jenkins'e nasıl bağladığımızı ve **neden böyle yaptığımızı** anlatıyor.
+Bu belge, SonarQube'ü Jenkins'e nasıl bağladığımı ve **neden böyle yaptığımızı** anlatıyor.
 
 ## SonarQube ne işe yarıyor?
 

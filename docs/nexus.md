@@ -70,6 +70,18 @@ nx-repository-view-maven2-maven-snapshots-read
 
 **`-delete` yok.** Jenkins yükleyebilir ama silemez. Şifre çalınsa bile eski sürümler silinemez → rollback imkânı korunur.
 
+> ⚠️ **`view` ile `admin` karıştırılmamalı (OPS-7'de yaşandı).**
+> İsimleri neredeyse aynı ama bambaşka yetkiler:
+>
+> | Yetki | Neye izin verir? |
+> |---|---|
+> | `nx-repository-`**`view`**`-...-read` | Repo **içeriğini** okumak (dosya indirmek) — Maven'ın ihtiyacı bu |
+> | `nx-repository-`**`admin`**`-...-read` | Repo **ayarlarını** görmek — CI'ın ihtiyacı yok |
+>
+> Rolde yanlışlıkla `admin-read` seçilmişti. curl testi (sadece PUT) geçti, ama Maven deploy'dan önce
+> `maven-metadata.xml`'i **okuduğu** için `403` aldı. Kontrol: rolün **Effective Permissions** listesindeki
+> 8 yetkinin hepsi `nx-repository-view-` ile başlamalı.
+
 ### 4. Kullanıcı: `jenkins-deployer`
 
 Settings → Security → Users → Create Local User
