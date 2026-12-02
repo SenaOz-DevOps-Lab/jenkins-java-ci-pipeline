@@ -1,0 +1,3 @@
+# Shell script'leri Windows'ta bile LF satır sonuyla kalmalı.
+# CRLF ile container içinde "sh: \r: not found" hatası verir.
+*.sh text eol=lf

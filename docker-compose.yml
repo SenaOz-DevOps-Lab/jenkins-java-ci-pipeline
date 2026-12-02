@@ -68,8 +68,27 @@ services:
       # Maven'ın indirdiği kütüphaneler: kalıcı olsun ki her build'de
       # internetten yüzlerce MB yeniden inmesin (build hızı için)
       - agent_1_m2:/home/jenkins/.m2
+      # Deploy klasörü (OPS-8): agent jar'ı buraya bırakır, petclinic buradan çalıştırır.
+      # Agent'a Docker yetkisi (docker.sock) VERMİYORUZ — sadece bu klasörü paylaşıyoruz.
+      - app_releases:/deploy
     # Port YOK: agent kimseyi dinlemez, sadece controller'a bağlanır.
     mem_limit: 2g
+    networks: [ci-net]
+
+  # -------------------------------------------------------
+  # PETCLINIC — deploy hedefi, "uygulama sunucusu" (OPS-8)
+  # Jenkins'in deploy ettiği jar'ı çalıştırır.
+  # -------------------------------------------------------
+  petclinic:
+    image: eclipse-temurin:21.0.13_9-jre-alpine
+    container_name: petclinic
+    entrypoint: ["sh", "/scripts/run.sh"]
+    volumes:
+      - app_releases:/app                     # agent'taki /deploy ile AYNI volume
+      - ./deploy/run.sh:/scripts/run.sh:ro    # başlatıcı script (ro = salt okunur)
+    ports:
+      - "127.0.0.1:8090:8080"                 # tarayıcıdan: http://localhost:8090
+    mem_limit: 1g
     networks: [ci-net]
 
   # -------------------------------------------------------
@@ -151,6 +170,7 @@ volumes:
   jenkins_home:
   agent_1_work:
   agent_1_m2:
+  app_releases:
   sonar_db_data:
   sonar_data:
   sonar_extensions:
